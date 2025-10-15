@@ -28,8 +28,9 @@ IMPL_OBJ  = $(AUTO_GEN_DIR)/DAQServiceSVC_impl.o
 OBJS     += $(SKEL_OBJ) $(IMPL_OBJ)
 OBJS     += $(subst .cpp,.o, $(SRCS))
 
-CXXFLAGS += -g -O2 -Wall $(shell @RTM_CONFIG@ --cflags)
-LDFLAGS  += $(shell @RTM_CONFIG@ --libs)
+CXXFLAGS += -g -O2 -Wall $(shell @RTM_CONFIG@ --cflags) -I$(shell @RTM_CONFIG@ --rtm-includedir) -I$(shell @RTM_CONFIG@ --coil-includedir) -I$(shell @RTM_CONFIG@ --rtm-idldir)
+# Filter out malformed entries from rtm2-config --libs (Threads::Threads, dl, rt without -l prefix, and missing libs)
+LDFLAGS  += $(shell @RTM_CONFIG@ --libs | sed 's/Threads::Threads//g; s/ dl / -ldl /g; s/ rt / -lrt /g' | sed 's/-lrtmCamera//g; s/-lrtmManipulator//g')
 SHFLAGS  = -shared
 
 IDLC     = `@RTM_CONFIG@ --idlc`
@@ -66,6 +67,9 @@ $(COMP_NAME)Comp.o: $(COMP_NAME)Comp.cpp $(COMP_NAME).h
 	(cd $(AUTO_GEN_DIR); $(IDLC) $(IDLFLAGS) DAQService.idl; $(WRAPPER) $(WRAPPER_FLAGS) --idl-file=DAQService.idl)
 	@touch .depend
 
+# Ensure all object files wait for code generation to complete
+$(OBJS): .depend
+
 # install target should be defined in the user's makefile
 # because we don't know where is the install directory.
 # Please do not remove this comment out.
@@ -92,8 +96,12 @@ clean:
 
 #DAQServiceSVC_impl.h: DAQServiceSkel.h
 
-$(AUTO_GEN_DIR)/DAQServiceSVC_impl.o: DAQServiceSVC_impl.cpp
+# Explicit rules for generated object files
+# Note: Source files are created by .depend target, so we only declare .depend as prerequisite
+$(AUTO_GEN_DIR)/DAQServiceSkel.o: .depend
+	$(CXX) $(CXXFLAGS) $(CPPFLAGS) -c -o $@ $(AUTO_GEN_DIR)/DAQServiceSkel.cpp
+
+$(AUTO_GEN_DIR)/DAQServiceSVC_impl.o: DAQServiceSVC_impl.cpp .depend
 	$(CXX) $(CXXFLAGS) $(CPPFLAGS) -c -o $@ $<
-#$(AUTO_GEN_DIR)/DAQServiceSkel.o: $(AUTO_GEN_DIR)/DAQServiceSkel.cpp $(AUTO_GEN_DIR)/DAQServiceSkel.h
 
 # comp.mk ends here

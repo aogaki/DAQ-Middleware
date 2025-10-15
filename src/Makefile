@@ -13,6 +13,10 @@ SUBDIRS_CLEAN += mk
 
 .PHONY: $(SUBDIRS)
 
+# Explicit ordering for parallel builds
+DaqOperator: mk
+DaqComponent: mk
+
 all: $(SUBDIRS)
 	@set -e; for dir in $(SUBDIRS); do $(MAKE) -C $${dir} $@; done
 
